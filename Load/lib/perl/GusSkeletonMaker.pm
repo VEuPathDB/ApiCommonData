@@ -54,6 +54,10 @@ my $soTerms = { #'coding_gene'=>'protein_coding',
                 'telomerase_RNA_gene' => 'ncRNA_gene',
                 'transposable_element_gene' => 'transposable_element_gene',
                 'antisense_RNA_gene' => 'ncRNA_gene',
+                'pre_miRNA_gene' => 'ncRNA_gene',
+                'siRNA_gene' => 'ncRNA_gene',
+                'RNase_P_gene' => 'ncRNA_gene',
+                'RNase_MRP_gene' => 'ncRNA_gene',
 		'misc_RNA_gene'=> 'ncRNA_gene',
 		'misc_feature_gene'=> 'ncRNA_gene',
 		'guide_RNA_gene'=> 'ncRNA_gene',
@@ -77,6 +81,8 @@ my $soTerms = { #'coding_gene'=>'protein_coding',
 		'mRNA' => 'mRNA',
 		'pseudogenic_transcript' => 'pseudogenic_transcript',
 		'miRNA' => 'miRNA',
+		'pre_miRNA' => 'pre_miRNA',
+		'antisense_RNA' => 'antisense_RNA',
 		'siRNA' => 'siRNA',
 		'misc_RNA' => 'ncRNA',  ## coding for ncRNA since misc_RNA is not in ONTOLOGYTERM table yet
 		'ncRNA' => 'ncRNA',
@@ -276,6 +282,9 @@ sub makeGusGene {
   $plugin->error("Trying to make gus skeleton from a tree rooted with an unexpected type: '$type'") 
      unless (grep {$type eq $_} ("haplotype_block","coding_gene", "tRNA_gene", "rRNA_gene", "snRNA_gene", "snoRNA_gene", "misc_RNA_gene", "misc_feature_gene", "repeated_gene","pseudo_gene","SRP_RNA_gene","RNase_MRP_RNA_gene","RNase_P_gene","RNase_MRP_gene","RNase_P_RNA_gene","ncRNA_gene", "tmRNA_gene", "scRNA_gene", "miRNA_gene", "transposable_element_gene","telomerase_RNA_gene", "antisense_RNA_gene", "lncRNA_gene", "pre_miRNA_gene", "siRNA_gene", "guide_RNA_gene", "pseudogene", "piRNA_gene", "circular_ncRNA_gene", "nc_primary_transcript_gene", "miRNA_primary_transcript_gene", "lincRNA_gene", "precursor_RNA_gene", "scaRNA_gene"));
 
+  $plugin->error("No SO term mapped for gene type '$type' in GusSkeletonMaker \$soTerms")
+    unless $soTerms->{$type};
+
   my $gusGene = $plugin->makeSkeletalGusFeature($bioperlGene, $genomicSeqId,
 						$dbRlsId, 
 						'GUS::Model::DoTS::GeneFeature',
@@ -324,6 +333,9 @@ sub makeGusTranscript {
 
   $plugin->error("Expected a transcript, including all kinds of RNA, got: '$type'")
     unless ($type =~ /transcript/ || $type =~ /RNA/ || $type =~ /misc_feature/);
+
+  $plugin->error("No SO term mapped for transcript type '$type' in GusSkeletonMaker \$soTerms")
+    unless $soTerms->{$type};
 
   my $gusTranscript =
     $plugin->makeSkeletalGusFeature($bioperlTranscript,
