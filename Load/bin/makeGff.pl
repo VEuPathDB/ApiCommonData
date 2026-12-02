@@ -21,7 +21,12 @@ my ($help, $gusConfigFile, $extDbRlsId, $outputFile, $organismAbbrev, $skipExtra
             'outputFile=s' => \$outputFile,
             'organismAbbrev=s' => \$organismAbbrev,
             'skipExtraAnnotation!' => \$skipExtraAnnotation,
-    );
+    ) or &usage("Invalid command-line option(s)");
+
+&usage() if $help;
+&usage("--extDbRlsId and --outputFile are required") unless $extDbRlsId && $outputFile;
+&usage("--organismAbbrev is required unless --skipExtraAnnotation is given (without it no gene product, Name or EC annotation is added)")
+  unless $organismAbbrev || $skipExtraAnnotation;
 
 ##Create db handle
 if(!$gusConfigFile) {
@@ -183,5 +188,12 @@ foreach my $geneSourceId (sort @{$geneModelLocations->getAllGeneIds()}) {
 
 $dbh->disconnect();
 close GFF;
+
+sub usage {
+  my ($msg) = @_;
+  print STDERR "ERROR: $msg\n\n" if $msg;
+  print STDERR "usage: makeGff.pl --extDbRlsId <id> --outputFile <file> (--organismAbbrev <abbrev> | --skipExtraAnnotation) [--gusConfigFile <file>]\n";
+  exit($msg ? 1 : 0);
+}
 
 1;
