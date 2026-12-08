@@ -1,0 +1,110 @@
+# Known, currently-ranked product-description sources.
+#
+# This is the authoritative list of every `assigned_by` value the gene/
+# transcript product-description ranking hierarchy knows how to rank --
+# i.e. the `assigned_by_groups` VALUES list in both
+#   ApiCommonModel/Model/lib/psql/webready/orgSpecific/GeneProduct_p.psql
+#   ApiCommonModel/Model/lib/psql/webready/orgSpecific/TranscriptProduct_p.psql
+# (the two files must stay identical -- this file is generated from GeneProduct_p.psql
+# and double-checked against TranscriptProduct_p.psql having the same list).
+#
+# Why this file exists:
+# The first time new product-description sources were added after the ARBA
+# ranking tier was introduced (wormbase/rapdb/campinolab/TAIR, 2026), nobody
+# was told a new source had shown up in apidb.GeneFeatureProduct/
+# TranscriptProduct that the hierarchy didn't know about. Because an
+# unrecognized `assigned_by` simply falls out of the INNER JOIN to
+# `assigned_by_groups` instead of erroring, this went unnoticed and
+# produced wrong product descriptions for every affected organism. See the
+# "prevent_product_source_issue" change across ApiCommonWorkflow/
+# ApiCommonData for the fix: a new workflow step
+# (ValidateProductDescriptionSources) now runs immediately before the
+# GeneProduct_p/TranscriptProduct_p webready table build for each organism,
+# and fails the workflow if it finds any `assigned_by` value in that
+# organism's apidb.GeneFeatureProduct/TranscriptProduct rows that isn't
+# listed below.
+#
+# How to update this file:
+# When the workflow step above fails because of a genuinely new source,
+# add the new product-description hierarchy ranking tier to BOTH
+# GeneProduct_p.psql and TranscriptProduct_p.psql's `assigned_by_groups`/
+# `rule_lookup` CTEs first, then add the new assigned_by value (lowercased)
+# to this file so future loads of the same source don't fail again. Do not
+# add a value here without also adding its ranking tier in the .psql files
+# -- that would silence the safety check without fixing the underlying
+# ranking gap it exists to catch.
+#
+# NOTE: this file only tracks WHICH sources exist, not how they're ranked.
+# It does not catch a source's ranking tier changing (e.g. a source moved
+# to a different assigned_by_groups group, or its rule_lookup rank
+# changed) -- that's a .psql-file-only edit this file has no way to see,
+# and is a separate, unaddressed class of drift.
+#
+# Format: one lowercased assigned_by_val per line (comparisons are
+# case-insensitive). Lines starting with # are comments. A gene/transcript
+# product row with a NULL or blank assigned_by is handled separately by
+# the hierarchy (the "blank_assigned_by" rule) and is not, and should not
+# be, listed here.
+anderssonlab
+apollo
+arba
+aspgd
+berna
+beverleylab
+bochum
+broad
+campinolab
+cgd
+community
+corridalab
+dictybase
+dieterichlab
+ensembl
+entrezgene
+flegontovlab
+franzen
+fritzlab
+gb
+gemo
+genbank
+genedb
+hammondkosacklab
+hertzfowlerlab
+jcarltonlab
+jcvi
+jgi
+kissingerlab
+liverpool
+lukeslab
+mcbridelab
+msu
+painlab
+parkinsonlab
+pfam
+pombase
+rapdb
+refseq
+requenalab
+sanger
+saskatchewan
+sgd
+siegelab
+siegellab
+smircichlab
+stukenbrocklab
+tachezylab
+tair
+tarletonlab
+ubc
+ulaval
+uniprot
+uniprotkb/trembl
+uniprot/pfam
+valkiunaslab
+vectorbase
+veupathdb
+widmerlab
+wittwer
+wittwerlab
+wormbase
+yurchenkolab
