@@ -29,78 +29,82 @@
 # add the new product-description hierarchy ranking tier to BOTH
 # GeneProduct_p.psql and TranscriptProduct_p.psql's `assigned_by_groups`/
 # `rule_lookup` CTEs first, then add the new assigned_by value (lowercased)
-# and its group_name to this file so future loads of the same source don't
-# fail again. Do not add a value here without also adding its ranking tier
-# in the .psql files -- that would silence the safety check without fixing
-# the underlying ranking gap it exists to catch.
+# to this file so future loads of the same source don't fail again. Do not
+# add a value here without also adding its ranking tier in the .psql files
+# -- that would silence the safety check without fixing the underlying
+# ranking gap it exists to catch.
 #
-# Format: assigned_by_val<TAB>group_name, one per line, assigned_by_val
-# lowercased (comparisons are case-insensitive). Lines starting with # are
-# comments. A gene/transcript product row with a NULL or blank assigned_by
-# is handled separately by the hierarchy (the "blank_assigned_by" rule) and
-# is not, and should not be, listed here.
+# NOTE: this file only tracks WHICH sources exist, not how they're ranked.
+# It does not catch a source's ranking tier changing (e.g. a source moved
+# to a different assigned_by_groups group, or its rule_lookup rank
+# changed) -- that's a .psql-file-only edit this file has no way to see,
+# and is a separate, unaddressed class of drift.
 #
-# assigned_by_val	group_name
-anderssonlab	lab
-apollo	apollo
-arba	arba
-aspgd	genomedb
-berna	lab
-beverleylab	lab
-bochum	lab
-broad	genomedb
-campinolab	lab
-cgd	genomedb
-community	community
-corridalab	lab
-dictybase	genomedb
-dieterichlab	lab
-ensembl	ensembl
-entrezgene	entrezgene
-flegontovlab	lab
-franzen	lab
-fritzlab	lab
-gb	genbank
-gemo	genomedb
-genbank	genbank
-genedb	genomedb
-hammondkosacklab	lab
-hertzfowlerlab	lab
-jcarltonlab	lab
-jcvi	genomedb
-jgi	genomedb
-kissingerlab	lab
-liverpool	lab
-lukeslab	lab
-mcbridelab	lab
-msu	lab
-painlab	lab
-parkinsonlab	lab
-pfam	pfam
-pombase	genomedb
-rapdb	genomedb
-refseq	refseq
-requenalab	lab
-sanger	genomedb
-saskatchewan	lab
-sgd	genomedb
-siegelab	lab
-siegellab	lab
-smircichlab	lab
-stukenbrocklab	lab
-tachezylab	lab
-tair	genomedb
-tarletonlab	lab
-ubc	lab
-ulaval	lab
-uniprot	uniprot
-uniprotkb/trembl	uniprot
-uniprot/pfam	uniprot
-valkiunaslab	lab
-vectorbase	genomedb
-veupathdb	veupathdb
-widmerlab	lab
-wittwer	lab
-wittwerlab	lab
-wormbase	genomedb
-yurchenkolab	lab
+# Format: one lowercased assigned_by_val per line (comparisons are
+# case-insensitive). Lines starting with # are comments. A gene/transcript
+# product row with a NULL or blank assigned_by is handled separately by
+# the hierarchy (the "blank_assigned_by" rule) and is not, and should not
+# be, listed here.
+anderssonlab
+apollo
+arba
+aspgd
+berna
+beverleylab
+bochum
+broad
+campinolab
+cgd
+community
+corridalab
+dictybase
+dieterichlab
+ensembl
+entrezgene
+flegontovlab
+franzen
+fritzlab
+gb
+gemo
+genbank
+genedb
+hammondkosacklab
+hertzfowlerlab
+jcarltonlab
+jcvi
+jgi
+kissingerlab
+liverpool
+lukeslab
+mcbridelab
+msu
+painlab
+parkinsonlab
+pfam
+pombase
+rapdb
+refseq
+requenalab
+sanger
+saskatchewan
+sgd
+siegelab
+siegellab
+smircichlab
+stukenbrocklab
+tachezylab
+tair
+tarletonlab
+ubc
+ulaval
+uniprot
+uniprotkb/trembl
+uniprot/pfam
+valkiunaslab
+vectorbase
+veupathdb
+widmerlab
+wittwer
+wittwerlab
+wormbase
+yurchenkolab

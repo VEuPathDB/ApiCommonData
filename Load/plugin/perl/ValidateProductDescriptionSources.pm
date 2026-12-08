@@ -44,11 +44,11 @@ known-sources reference file.
 PLUGIN_FAILURE_CASES
 
 my $notes = <<PLUGIN_NOTES;
-sourcesFile format: assigned_by_val<TAB>group_name, one per line,
-assigned_by_val lowercased; lines starting with # are comments. Only the
-first column is used here -- the group_name is informational (it mirrors
-assigned_by_groups in the .psql files, for humans updating the file by
-hand).
+sourcesFile format: one lowercased assigned_by_val per line; lines
+starting with # are comments. This only tracks WHICH sources exist, not
+how they're ranked -- it cannot catch a known source's ranking tier
+changing in the .psql hierarchy files (that's a separate, unaddressed
+class of drift).
 PLUGIN_NOTES
 
 my $documentation = { purpose=>$purpose,
@@ -111,10 +111,9 @@ sub run {
   while (my $line = <$fh>) {
     chomp $line;
     next if $line =~ /^\s*#/;
+    $line =~ s/^\s+|\s+$//g;
     next unless length($line);
-    my ($assignedByVal) = split(/\t/, $line);
-    next unless defined $assignedByVal && length($assignedByVal);
-    $knownSources{lc($assignedByVal)} = 1;
+    $knownSources{lc($line)} = 1;
   }
   close $fh;
 
