@@ -1,0 +1,136 @@
+-- Patches the "gene_ebi_biotype" / gene_type_ebi value wherever it was already
+-- materialized with an internal bioperl primary_tag placeholder literal instead
+-- of a real biotype (coding_gene, tRNA_gene, ncRNA_gene, snRNA_gene, snoRNA_gene,
+-- lncRNA_gene, piRNA_gene, rRNA_gene, precursor_RNA_gene). See the code fix in
+-- Model/lib/psql/webready/orgSpecific/TranscriptAttributes_p.psql on branch
+-- fix_coding_gene_biotype_leak (ApiCommonModel) for the underlying root cause --
+-- this patch applies the same mapping directly to already-built data so the
+-- fix is visible immediately, without waiting for the next tuning-table/
+-- webready rebuild.
+--
+-- Run verifyCodingGeneBiotypeLeak.psql FIRST and review its output before
+-- running this file.
+--
+-- Run this interactively (psql -f won't let you pause and decide):
+--   psql -d <database> -h <host> -U <user>
+--   \i fixCodingGeneBiotypeLeak.psql
+-- Read the "UPDATE n" counts and the spot-check result it prints, then type
+-- COMMIT or ROLLBACK yourself at the prompt. If you instead run this
+-- non-interactively (psql -f ...), the transaction is left open at end of
+-- script and Postgres rolls it back automatically when the connection
+-- closes -- i.e. nothing is applied unless you explicitly COMMIT.
+--
+-- Tables patched, and why each one is needed:
+--   1. apidbtuning.GeneAttributes       -- what the live gene record page reads
+--   2. apidbtuning.TranscriptAttributes -- what the live transcript record page reads
+--   3. webready.GeneAttributes_p        -- staging source that rebuilds #1 on the
+--                                           next routine tuning-table refresh
+--   4. webready.TranscriptAttributes_p  -- staging source that rebuilds #2 (and
+--                                           feeds #5) on the next refresh
+--   5. webready.GeneModelCharacteristics_p -- read directly by the
+--                                              "Gene Type (Biotype)" search/filter
+--                                              param; no further downstream copy
+--
+-- Nothing is committed until the final COMMIT below. Check the row counts each
+-- UPDATE reports (psql prints "UPDATE n") against verifyCodingGeneBiotypeLeak.psql's
+-- "would affect" counts before letting the COMMIT go through. If anything looks
+-- wrong, run ROLLBACK instead of COMMIT -- nothing written here is undoable once
+-- committed, so don't rush this step.
+
+BEGIN;
+
+-- 1. live gene record page
+UPDATE apidbtuning.GeneAttributes
+SET gene_ebi_biotype = CASE gene_ebi_biotype
+  WHEN 'coding_gene'          THEN 'protein_coding'
+  WHEN 'tRNA_gene'             THEN 'ncRNA'
+  WHEN 'rRNA_gene'             THEN 'ncRNA'
+  WHEN 'ncRNA_gene'            THEN 'ncRNA'
+  WHEN 'snRNA_gene'            THEN 'ncRNA'
+  WHEN 'snoRNA_gene'           THEN 'ncRNA'
+  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
+  WHEN 'lncRNA_gene'           THEN 'lncRNA'
+  WHEN 'piRNA_gene'            THEN 'piRNA'
+END
+WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
+                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
+                           'lncRNA_gene', 'piRNA_gene');
+
+-- 2. live transcript record page
+UPDATE apidbtuning.TranscriptAttributes
+SET gene_ebi_biotype = CASE gene_ebi_biotype
+  WHEN 'coding_gene'          THEN 'protein_coding'
+  WHEN 'tRNA_gene'             THEN 'ncRNA'
+  WHEN 'rRNA_gene'             THEN 'ncRNA'
+  WHEN 'ncRNA_gene'            THEN 'ncRNA'
+  WHEN 'snRNA_gene'            THEN 'ncRNA'
+  WHEN 'snoRNA_gene'           THEN 'ncRNA'
+  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
+  WHEN 'lncRNA_gene'           THEN 'lncRNA'
+  WHEN 'piRNA_gene'            THEN 'piRNA'
+END
+WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
+                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
+                           'lncRNA_gene', 'piRNA_gene');
+
+-- 3. staging source for #1 (prevents the next routine rebuild from reverting it)
+UPDATE webready.GeneAttributes_p
+SET gene_ebi_biotype = CASE gene_ebi_biotype
+  WHEN 'coding_gene'          THEN 'protein_coding'
+  WHEN 'tRNA_gene'             THEN 'ncRNA'
+  WHEN 'rRNA_gene'             THEN 'ncRNA'
+  WHEN 'ncRNA_gene'            THEN 'ncRNA'
+  WHEN 'snRNA_gene'            THEN 'ncRNA'
+  WHEN 'snoRNA_gene'           THEN 'ncRNA'
+  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
+  WHEN 'lncRNA_gene'           THEN 'lncRNA'
+  WHEN 'piRNA_gene'            THEN 'piRNA'
+END
+WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
+                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
+                           'lncRNA_gene', 'piRNA_gene');
+
+-- 4. staging source for #2 and #5
+UPDATE webready.TranscriptAttributes_p
+SET gene_ebi_biotype = CASE gene_ebi_biotype
+  WHEN 'coding_gene'          THEN 'protein_coding'
+  WHEN 'tRNA_gene'             THEN 'ncRNA'
+  WHEN 'rRNA_gene'             THEN 'ncRNA'
+  WHEN 'ncRNA_gene'            THEN 'ncRNA'
+  WHEN 'snRNA_gene'            THEN 'ncRNA'
+  WHEN 'snoRNA_gene'           THEN 'ncRNA'
+  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
+  WHEN 'lncRNA_gene'           THEN 'lncRNA'
+  WHEN 'piRNA_gene'            THEN 'piRNA'
+END
+WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
+                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
+                           'lncRNA_gene', 'piRNA_gene');
+
+-- 5. "Gene Type (Biotype)" search/filter facet
+UPDATE webready.GeneModelCharacteristics_p
+SET string_value = CASE string_value
+  WHEN 'coding_gene'          THEN 'protein_coding'
+  WHEN 'tRNA_gene'             THEN 'ncRNA'
+  WHEN 'rRNA_gene'             THEN 'ncRNA'
+  WHEN 'ncRNA_gene'            THEN 'ncRNA'
+  WHEN 'snRNA_gene'            THEN 'ncRNA'
+  WHEN 'snoRNA_gene'           THEN 'ncRNA'
+  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
+  WHEN 'lncRNA_gene'           THEN 'lncRNA'
+  WHEN 'piRNA_gene'            THEN 'piRNA'
+END
+WHERE ontology_term_name = 'gene_type_ebi'
+  AND string_value IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
+                        'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
+                        'lncRNA_gene', 'piRNA_gene');
+
+-- spot-check before committing: expect gene_ebi_biotype = 'protein_coding' here
+SELECT na_feature_id, source_id, gene_ebi_biotype
+FROM apidbtuning.GeneAttributes
+WHERE source_id = 'WBGene00000018';
+
+-- review the UPDATE counts printed above against verifyCodingGeneBiotypeLeak.psql's
+-- "would affect" counts, and the spot-check result above, before deciding:
+--   COMMIT;    -- apply the patch
+--   ROLLBACK;  -- discard everything above, nothing is written
