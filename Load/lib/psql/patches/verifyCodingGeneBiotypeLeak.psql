@@ -7,128 +7,54 @@
 
 BEGIN;
 
--- 1. counts per table and per bad literal value, today, before any patch.
---    Compare these against the "UPDATE n" counts fixCodingGeneBiotypeLeak.psql
---    prints for each of its five UPDATEs -- they must match exactly.
-SELECT 'apidbtuning.GeneAttributes' AS table_name, gene_ebi_biotype AS current_value, count(*)
+-- 1. counts per table, today, before any patch. Compare these against the
+--    "UPDATE n" counts fixCodingGeneBiotypeLeak.psql prints for each of its
+--    five UPDATEs -- they must match exactly.
+SELECT 'apidbtuning.GeneAttributes' AS table_name, count(*)
 FROM apidbtuning.GeneAttributes
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene')
-GROUP BY gene_ebi_biotype
+WHERE gene_ebi_biotype = 'coding_gene'
 
 UNION ALL
 
-SELECT 'apidbtuning.TranscriptAttributes', gene_ebi_biotype, count(*)
+SELECT 'apidbtuning.TranscriptAttributes', count(*)
 FROM apidbtuning.TranscriptAttributes
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene')
-GROUP BY gene_ebi_biotype
+WHERE gene_ebi_biotype = 'coding_gene'
 
 UNION ALL
 
-SELECT 'webready.GeneAttributes_p', gene_ebi_biotype, count(*)
+SELECT 'webready.GeneAttributes_p', count(*)
 FROM webready.GeneAttributes_p
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene')
-GROUP BY gene_ebi_biotype
+WHERE gene_ebi_biotype = 'coding_gene'
 
 UNION ALL
 
-SELECT 'webready.TranscriptAttributes_p', gene_ebi_biotype, count(*)
+SELECT 'webready.TranscriptAttributes_p', count(*)
 FROM webready.TranscriptAttributes_p
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene')
-GROUP BY gene_ebi_biotype
+WHERE gene_ebi_biotype = 'coding_gene'
 
 UNION ALL
 
-SELECT 'webready.GeneModelCharacteristics_p', string_value, count(*)
+SELECT 'webready.GeneModelCharacteristics_p', count(*)
 FROM webready.GeneModelCharacteristics_p
 WHERE ontology_term_name = 'gene_type_ebi'
-  AND string_value IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                        'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                        'lncRNA_gene', 'piRNA_gene')
-GROUP BY string_value
+  AND string_value = 'coding_gene'
 
-ORDER BY 1, 2;
+ORDER BY 1;
 
--- 2. preview exactly what each row's new value would become, per table,
---    using the same CASE mapping the patch applies. "new_value" is what you
---    should expect to see after the patch; nothing is written here.
-SELECT 'apidbtuning.GeneAttributes' AS table_name,
-       gene_ebi_biotype AS current_value,
-       CASE gene_ebi_biotype
-         WHEN 'coding_gene'          THEN 'protein_coding'
-         WHEN 'tRNA_gene'             THEN 'ncRNA'
-         WHEN 'rRNA_gene'             THEN 'ncRNA'
-         WHEN 'ncRNA_gene'            THEN 'ncRNA'
-         WHEN 'snRNA_gene'            THEN 'ncRNA'
-         WHEN 'snoRNA_gene'           THEN 'ncRNA'
-         WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
-         WHEN 'lncRNA_gene'           THEN 'lncRNA'
-         WHEN 'piRNA_gene'            THEN 'piRNA'
-       END AS new_value,
-       count(*)
-FROM apidbtuning.GeneAttributes
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene')
-GROUP BY gene_ebi_biotype
-ORDER BY 2;
-
--- 3. spot-check the exact gene from the original bug report. Expect
---    current_value = 'coding_gene', new_value = 'protein_coding'.
-SELECT na_feature_id, source_id,
-       gene_ebi_biotype AS current_value,
-       CASE gene_ebi_biotype
-         WHEN 'coding_gene'          THEN 'protein_coding'
-         WHEN 'tRNA_gene'             THEN 'ncRNA'
-         WHEN 'rRNA_gene'             THEN 'ncRNA'
-         WHEN 'ncRNA_gene'            THEN 'ncRNA'
-         WHEN 'snRNA_gene'            THEN 'ncRNA'
-         WHEN 'snoRNA_gene'           THEN 'ncRNA'
-         WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
-         WHEN 'lncRNA_gene'           THEN 'lncRNA'
-         WHEN 'piRNA_gene'            THEN 'piRNA'
-       END AS new_value
+-- 2. spot-check the exact gene from the original bug report. Expect
+--    current_value = 'coding_gene'; after the patch this becomes 'protein_coding'.
+SELECT na_feature_id, source_id, gene_ebi_biotype AS current_value
 FROM apidbtuning.GeneAttributes
 WHERE source_id = 'WBGene00000018';
 
--- 4. sanity check: confirm none of the 9 target literals would be left
---    behind anywhere uncovered by the CASE (should return zero rows -- if
---    this returns anything, the patch's CASE is missing a WHEN and must be
---    fixed before running it).
-SELECT 'apidbtuning.GeneAttributes' AS table_name, gene_ebi_biotype, count(*)
-FROM apidbtuning.GeneAttributes
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene')
-  AND CASE gene_ebi_biotype
-        WHEN 'coding_gene'          THEN 'protein_coding'
-        WHEN 'tRNA_gene'             THEN 'ncRNA'
-        WHEN 'rRNA_gene'             THEN 'ncRNA'
-        WHEN 'ncRNA_gene'            THEN 'ncRNA'
-        WHEN 'snRNA_gene'            THEN 'ncRNA'
-        WHEN 'snoRNA_gene'           THEN 'ncRNA'
-        WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
-        WHEN 'lncRNA_gene'           THEN 'lncRNA'
-        WHEN 'piRNA_gene'            THEN 'piRNA'
-      END IS NULL
-GROUP BY gene_ebi_biotype;
-
--- 5. confirm this patch would never touch a legitimate value: the real
---    Ensembl biotype IG_V_gene (and anything else already correct) must not
---    appear in any of the IN-lists above. This just re-confirms the counts
---    for a few known-good values are UNCHANGED by cross-checking against the
---    full distribution -- should show the same counts reported when this bug
---    was first diagnosed (e.g. protein_coding ~6.8M, IG_V_gene 822, etc.).
+-- 3. confirm this patch would never touch a legitimate value: protein_coding
+--    and the other real biotypes already on file should be unaffected and
+--    match the counts seen when this bug was first diagnosed (e.g.
+--    protein_coding ~6.8M). Any row here is untouched by the WHERE clauses
+--    above -- this is just a reference check, not something the patch acts on.
 SELECT name, count(*)
 FROM dots.genefeature
-WHERE name IN ('protein_coding', 'pseudogene', 'IG_V_gene', 'tRNA', 'rRNA', 'ncRNA')
+WHERE name IN ('protein_coding', 'pseudogene', 'tRNA', 'rRNA', 'ncRNA', 'IG_V_gene')
 GROUP BY name
 ORDER BY count(*) DESC;
 

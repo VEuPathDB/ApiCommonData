@@ -1,7 +1,6 @@
 -- Patches the "gene_ebi_biotype" / gene_type_ebi value wherever it was already
--- materialized with an internal bioperl primary_tag placeholder literal instead
--- of a real biotype (coding_gene, tRNA_gene, ncRNA_gene, snRNA_gene, snoRNA_gene,
--- lncRNA_gene, piRNA_gene, rRNA_gene, precursor_RNA_gene). See the code fix in
+-- materialized as the internal bioperl primary_tag placeholder literal
+-- "coding_gene" instead of a real biotype. See the code fix in
 -- Model/lib/psql/webready/orgSpecific/TranscriptAttributes_p.psql on branch
 -- fix_coding_gene_biotype_leak (ApiCommonModel) for the underlying root cause --
 -- this patch applies the same mapping directly to already-built data so the
@@ -41,89 +40,29 @@ BEGIN;
 
 -- 1. live gene record page
 UPDATE apidbtuning.GeneAttributes
-SET gene_ebi_biotype = CASE gene_ebi_biotype
-  WHEN 'coding_gene'          THEN 'protein_coding'
-  WHEN 'tRNA_gene'             THEN 'ncRNA'
-  WHEN 'rRNA_gene'             THEN 'ncRNA'
-  WHEN 'ncRNA_gene'            THEN 'ncRNA'
-  WHEN 'snRNA_gene'            THEN 'ncRNA'
-  WHEN 'snoRNA_gene'           THEN 'ncRNA'
-  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
-  WHEN 'lncRNA_gene'           THEN 'lncRNA'
-  WHEN 'piRNA_gene'            THEN 'piRNA'
-END
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene');
+SET gene_ebi_biotype = 'protein_coding'
+WHERE gene_ebi_biotype = 'coding_gene';
 
 -- 2. live transcript record page
 UPDATE apidbtuning.TranscriptAttributes
-SET gene_ebi_biotype = CASE gene_ebi_biotype
-  WHEN 'coding_gene'          THEN 'protein_coding'
-  WHEN 'tRNA_gene'             THEN 'ncRNA'
-  WHEN 'rRNA_gene'             THEN 'ncRNA'
-  WHEN 'ncRNA_gene'            THEN 'ncRNA'
-  WHEN 'snRNA_gene'            THEN 'ncRNA'
-  WHEN 'snoRNA_gene'           THEN 'ncRNA'
-  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
-  WHEN 'lncRNA_gene'           THEN 'lncRNA'
-  WHEN 'piRNA_gene'            THEN 'piRNA'
-END
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene');
+SET gene_ebi_biotype = 'protein_coding'
+WHERE gene_ebi_biotype = 'coding_gene';
 
 -- 3. staging source for #1 (prevents the next routine rebuild from reverting it)
 UPDATE webready.GeneAttributes_p
-SET gene_ebi_biotype = CASE gene_ebi_biotype
-  WHEN 'coding_gene'          THEN 'protein_coding'
-  WHEN 'tRNA_gene'             THEN 'ncRNA'
-  WHEN 'rRNA_gene'             THEN 'ncRNA'
-  WHEN 'ncRNA_gene'            THEN 'ncRNA'
-  WHEN 'snRNA_gene'            THEN 'ncRNA'
-  WHEN 'snoRNA_gene'           THEN 'ncRNA'
-  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
-  WHEN 'lncRNA_gene'           THEN 'lncRNA'
-  WHEN 'piRNA_gene'            THEN 'piRNA'
-END
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene');
+SET gene_ebi_biotype = 'protein_coding'
+WHERE gene_ebi_biotype = 'coding_gene';
 
 -- 4. staging source for #2 and #5
 UPDATE webready.TranscriptAttributes_p
-SET gene_ebi_biotype = CASE gene_ebi_biotype
-  WHEN 'coding_gene'          THEN 'protein_coding'
-  WHEN 'tRNA_gene'             THEN 'ncRNA'
-  WHEN 'rRNA_gene'             THEN 'ncRNA'
-  WHEN 'ncRNA_gene'            THEN 'ncRNA'
-  WHEN 'snRNA_gene'            THEN 'ncRNA'
-  WHEN 'snoRNA_gene'           THEN 'ncRNA'
-  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
-  WHEN 'lncRNA_gene'           THEN 'lncRNA'
-  WHEN 'piRNA_gene'            THEN 'piRNA'
-END
-WHERE gene_ebi_biotype IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                           'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                           'lncRNA_gene', 'piRNA_gene');
+SET gene_ebi_biotype = 'protein_coding'
+WHERE gene_ebi_biotype = 'coding_gene';
 
 -- 5. "Gene Type (Biotype)" search/filter facet
 UPDATE webready.GeneModelCharacteristics_p
-SET string_value = CASE string_value
-  WHEN 'coding_gene'          THEN 'protein_coding'
-  WHEN 'tRNA_gene'             THEN 'ncRNA'
-  WHEN 'rRNA_gene'             THEN 'ncRNA'
-  WHEN 'ncRNA_gene'            THEN 'ncRNA'
-  WHEN 'snRNA_gene'            THEN 'ncRNA'
-  WHEN 'snoRNA_gene'           THEN 'ncRNA'
-  WHEN 'precursor_RNA_gene'    THEN 'ncRNA'
-  WHEN 'lncRNA_gene'           THEN 'lncRNA'
-  WHEN 'piRNA_gene'            THEN 'piRNA'
-END
+SET string_value = 'protein_coding'
 WHERE ontology_term_name = 'gene_type_ebi'
-  AND string_value IN ('coding_gene', 'tRNA_gene', 'rRNA_gene', 'ncRNA_gene',
-                        'snRNA_gene', 'snoRNA_gene', 'precursor_RNA_gene',
-                        'lncRNA_gene', 'piRNA_gene');
+  AND string_value = 'coding_gene';
 
 -- spot-check before committing: expect gene_ebi_biotype = 'protein_coding' here
 SELECT na_feature_id, source_id, gene_ebi_biotype
