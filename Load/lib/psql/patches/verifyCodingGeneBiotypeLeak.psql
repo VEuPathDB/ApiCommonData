@@ -4,25 +4,21 @@
 -- in BEGIN/ROLLBACK as a belt-and-suspenders guarantee that nothing is ever
 -- written here, even if a future edit to this file accidentally adds a
 -- write statement.
+--
+-- The patch only touches webready.*; apidbtuning.GeneAttributes/
+-- TranscriptAttributes are deliberately left for a scheduled tuning-table
+-- rebuild afterward. Section 1 below is scoped to match exactly what the
+-- patch updates; section 2 is reference-only context showing the live
+-- tables are currently out of sync and will stay that way until the
+-- rebuild runs.
 
 BEGIN;
 
--- 1. counts per table, today, before any patch. Compare these against the
---    "UPDATE n" counts fixCodingGeneBiotypeLeak.psql prints for each of its
---    five UPDATEs -- they must match exactly.
-SELECT 'apidbtuning.GeneAttributes' AS table_name, count(*)
-FROM apidbtuning.GeneAttributes
-WHERE gene_ebi_biotype = 'coding_gene'
-
-UNION ALL
-
-SELECT 'apidbtuning.TranscriptAttributes', count(*)
-FROM apidbtuning.TranscriptAttributes
-WHERE gene_ebi_biotype = 'coding_gene'
-
-UNION ALL
-
-SELECT 'webready.GeneAttributes_p', count(*)
+-- 1. counts per table that the patch will actually update, today, before
+--    any patch. Compare these against the "UPDATE n" counts
+--    fixCodingGeneBiotypeLeak.psql prints for each of its three UPDATEs --
+--    they must match exactly.
+SELECT 'webready.GeneAttributes_p' AS table_name, count(*)
 FROM webready.GeneAttributes_p
 WHERE gene_ebi_biotype = 'coding_gene'
 
@@ -41,13 +37,37 @@ WHERE ontology_term_name = 'gene_type_ebi'
 
 ORDER BY 1;
 
--- 2. spot-check the exact gene from the original bug report. Expect
---    current_value = 'coding_gene'; after the patch this becomes 'protein_coding'.
+-- 2. reference only -- NOT touched by this patch. These live tuning tables
+--    will still show 'coding_gene' after the patch commits, until the
+--    scheduled GeneAttributes/TranscriptAttributes rebuild runs and rebuilds
+--    them from the now-corrected webready tables above.
+SELECT 'apidbtuning.GeneAttributes' AS table_name, count(*)
+FROM apidbtuning.GeneAttributes
+WHERE gene_ebi_biotype = 'coding_gene'
+
+UNION ALL
+
+SELECT 'apidbtuning.TranscriptAttributes', count(*)
+FROM apidbtuning.TranscriptAttributes
+WHERE gene_ebi_biotype = 'coding_gene'
+
+ORDER BY 1;
+
+-- 3. spot-check the exact gene from the original bug report, in the table
+--    the patch actually updates. Expect current_value = 'coding_gene';
+--    after the patch this becomes 'protein_coding'.
+SELECT source_id, gene_ebi_biotype AS current_value
+FROM webready.GeneAttributes_p
+WHERE source_id = 'WBGene00000018';
+
+-- 4. same spot-check against the live (unpatched-for-now) table, for
+--    reference -- expect this to still say 'coding_gene' right after the
+--    patch commits, until the scheduled rebuild runs.
 SELECT na_feature_id, source_id, gene_ebi_biotype AS current_value
 FROM apidbtuning.GeneAttributes
 WHERE source_id = 'WBGene00000018';
 
--- 3. confirm this patch would never touch a legitimate value: protein_coding
+-- 5. confirm this patch would never touch a legitimate value: protein_coding
 --    and the other real biotypes already on file should be unaffected and
 --    match the counts seen when this bug was first diagnosed (e.g.
 --    protein_coding ~6.8M). Any row here is untouched by the WHERE clauses
