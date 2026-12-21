@@ -46,7 +46,14 @@ sub getArgsDeclaration {
 		 constraintFunc=> undef,
 		 reqd  => 1,
 		 isList => 0
-	       })
+	       }),
+     fileArg({name           => 'sourcesFile',
+              descr          => 'path to the known product-description sources reference file (one lowercased assigned_by_val per line) -- fails loudly if this tab file introduces a new assigned_by value not listed there',
+              reqd           => 1,
+              mustExist      => 1,
+              format         => 'Text',
+              constraintFunc => undef,
+              isList         => 0, })
     ];
 
   return $argsDeclaration;
@@ -72,6 +79,16 @@ Plugin to load product names
 PURPOSEBRIEF
 
   my $notes = <<NOTES;
+Before loading anything, validates that every (non-blank) assigned_by
+value in the input file is listed in --sourcesFile. GeneProduct_p.psql/
+TranscriptProduct_p.psql's ranking hierarchy only ranks assigned_by
+values it explicitly knows about -- an unrecognized one doesn't error
+there, it just silently falls out of the ranking and produces wrong
+product descriptions with no error. This check fails loudly up front
+instead, before any row from this file is loaded.
+
+sourcesFile format: one lowercased assigned_by_val per line; lines
+starting with # are comments.
 NOTES
 
   my $tablesAffected = <<AFFECT;
@@ -87,6 +104,8 @@ No restart provided. Must undo and reload.
 RESTART
 
   my $failureCases = <<FAIL;
+Fails if the input file has any (non-blank) assigned_by value that is
+not present in the known-sources reference file (--sourcesFile).
 FAIL
 
   my $documentation = { purpose          => $purpose,
@@ -134,11 +153,13 @@ sub run {
 
   my $tabFile = $self->getArg('file');
 
+  $self->validateAssignedBySources($tabFile);
+
   my $processed;
 
   my $totalNum;
 
-  my $sourceIdMap = $self->getSourceIdToFeatureInfoMap($organismAbbrev);  
+  my $sourceIdMap = $self->getSourceIdToFeatureInfoMap($organismAbbrev);
 
   open(FILE,$tabFile) || $self->error("$tabFile can't be opened for reading");
 
@@ -187,6 +208,50 @@ sub run {
   return "$processed gene feature products parsed and loaded";
 }
 
+
+sub validateAssignedBySources {
+  my ($self, $tabFile) = @_;
+
+  my $sourcesFile = $self->getArg('sourcesFile');
+
+  my %knownSources;
+  open(my $sfh, '<', $sourcesFile) or $self->error("Cannot open sourcesFile $sourcesFile: $!");
+  while (my $line = <$sfh>) {
+    chomp $line;
+    next if $line =~ /^\s*#/;
+    $line =~ s/^\s+|\s+$//g;
+    next unless length($line);
+    $knownSources{lc($line)} = 1;
+  }
+  close $sfh;
+
+  $self->error("sourcesFile $sourcesFile contained no known sources -- refusing to validate against an empty list")
+    unless %knownSources;
+
+  my %unknownSources;
+  open(my $tfh, '<', $tabFile) or $self->error("Cannot open $tabFile for reading: $!");
+  while (my $line = <$tfh>) {
+    chomp $line;
+    next if $line =~ /^\s*$/;
+    my (undef, undef, undef, undef, undef, undef, $assignedBy) = split(/\t/, $line);
+    next unless defined $assignedBy && $assignedBy !~ /^\s*$/;
+    $unknownSources{lc($assignedBy)} = 1 unless $knownSources{lc($assignedBy)};
+  }
+  close $tfh;
+
+  if (%unknownSources) {
+    my $list = join(', ', sort keys %unknownSources);
+    $self->error(
+      "File $tabFile has product-description source(s) [$list] that are NOT in the "
+      . "known-sources reference file ($sourcesFile) and so are NOT ranked by "
+      . "GeneProduct_p.psql/TranscriptProduct_p.psql's assigned_by_groups hierarchy. Add the "
+      . "new source's ranking tier to both .psql files' assigned_by_groups/rule_lookup CTEs, "
+      . "then add it to $sourcesFile, then rerun this plugin. Do NOT add it to the sources "
+      . "file without also adding its ranking tier -- that would silence this check without "
+      . "fixing the underlying gap."
+    );
+  }
+}
 
 sub makeTranscriptProduct {
   my ($self,$productReleaseId,$naFeatId,$product,$preferred, $pmid, $evCode, $with, $assignedBy) = @_;
